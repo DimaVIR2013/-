@@ -1,0 +1,228 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <title>МИР ПРИКЛЮЧЕНИЙ: FINAL EDITION</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root { --ac: #00f2ff; --bg: #030305; --success: #2ed573; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; outline: none; }
+        body, html { margin: 0; padding: 0; width: 100%; height: 100%; background: var(--bg); color: white; font-family: 'Montserrat', sans-serif; overflow: hidden; }
+        
+        /* ЭФФЕКТЫ ФОНА */
+        #fx-canvas { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: radial-gradient(circle at 50% 50%, #0a0a12 0%, #000 100%); z-index: -1; }
+        
+        .wrapper { position: relative; z-index: 10; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; overflow-y: auto; }
+        .title-block { padding: 40px 20px; text-align: center; }
+        .title-block h1 { font-size: 2rem; font-weight: 900; letter-spacing: 5px; margin: 0; color: #fff; text-transform: uppercase; text-shadow: 0 0 20px rgba(0,242,255,0.3); }
+
+        /* ГЛАВНОЕ МЕНЮ (СЕТКА) */
+        .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; width: 90%; max-width: 600px; padding: 20px 0; }
+        .card { background: rgba(255, 255, 255, 0.05); border: 1px solid rgba(255, 255, 255, 0.1); border-radius: 20px; padding: 30px 10px; text-align: center; cursor: pointer; transition: 0.3s; }
+        .card:hover:not(.locked) { border-color: var(--ac); background: rgba(0, 242, 255, 0.05); }
+        .card.locked { opacity: 0.15; cursor: not-allowed; }
+        .card i { font-size: 2.5rem; display: block; margin-bottom: 10px; }
+        .card b { font-size: 0.7rem; text-transform: uppercase; letter-spacing: 1px; }
+
+        /* НОВОЕ КРАСИВОЕ МЕНЮ ВНУТРИ ЛОКАЦИИ */
+        #game-ui { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #050508; z-index: 1000; display: none; flex-direction: column; }
+        
+        .story-nav { padding: 20px; display: flex; justify-content: space-between; align-items: center; background: rgba(255,255,255,0.02); border-bottom: 1px solid rgba(255,255,255,0.05); }
+        .loc-label { font-weight: 900; letter-spacing: 2px; color: var(--ac); text-transform: uppercase; font-size: 0.9rem; }
+        .exit-btn { font-size: 0.7rem; opacity: 0.5; border: 1px solid #333; padding: 5px 12px; border-radius: 20px; cursor: pointer; }
+
+        .story-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 40px 30px; max-width: 600px; margin: 0 auto; width: 100%; }
+        .story-icon { font-size: 5rem; margin-bottom: 30px; filter: drop-shadow(0 0 20px var(--ac)); animation: float 3s ease-in-out infinite; }
+        @keyframes float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+
+        #text-area { font-size: 1.2rem; line-height: 1.8; color: #fff; text-align: center; margin-bottom: 40px; font-weight: 300; }
+        
+        .btn-zone { display: grid; gap: 12px; width: 100%; }
+        .choice-btn { background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1); padding: 20px; border-radius: 18px; color: white; font-weight: 700; cursor: pointer; text-align: center; transition: 0.3s; font-size: 1rem; }
+        .choice-btn:hover { background: var(--ac); color: black; box-shadow: 0 10px 30px rgba(0,242,255,0.3); }
+
+        /* ФИНАЛЬНЫЙ ЭКРАН */
+        #win-ui { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: #000; z-index: 2000; display: none; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 20px; }
+        .win-title { color: var(--success); font-size: 2.5rem; font-weight: 900; letter-spacing: 2px; text-shadow: 0 0 20px var(--success); margin-bottom: 10px; }
+        .stars { display: flex; gap: 15px; margin: 35px 0; }
+        .star { font-size: 3.5rem; color: #1a1a1a; cursor: pointer; transition: 0.3s; }
+        .star.on { color: #f1c40f; text-shadow: 0 0 20px #f1c40f; }
+        .tg-link { font-size: 0.8rem; color: #444; margin-top: 50px; }
+        .tg-link b { color: var(--ac); }
+
+        .progress-bar { position: absolute; bottom: 0; left: 0; height: 5px; background: var(--ac); width: 0%; transition: 0.4s; box-shadow: 0 0 15px var(--ac); }
+    </style>
+</head>
+<body>
+
+<div id="fx-canvas"></div>
+
+<div class="wrapper" id="menu">
+    <div class="title-block">
+        <h1>МИР ПРИКЛЮЧЕНИЙ</h1>
+        <p style="opacity: 0.4; font-size: 0.7rem; letter-spacing: 3px;">LEGACY EDITION 2026</p>
+    </div>
+    <div class="grid" id="loc-grid"></div>
+</div>
+
+<div id="game-ui">
+    <div class="story-nav">
+        <div class="loc-label" id="loc-title">LOCATION</div>
+        <div class="exit-btn" onclick="engine.quit()">ВЕРНУТЬСЯ</div>
+    </div>
+    <div class="story-body">
+        <div class="story-icon" id="big-icon">📍</div>
+        <div id="text-area">Загрузка сюжета...</div>
+        <div class="btn-zone" id="btns"></div>
+    </div>
+    <div class="progress-bar" id="p-bar"></div>
+</div>
+
+<div id="win-ui">
+    <div style="font-size: 6rem; margin-bottom: 20px;">🎉</div>
+    <div class="win-title">ИГРА ПРОЙДЕННА</div>
+    <p style="opacity: 0.7; font-size: 1.1rem;">Все тайны раскрыты. Вы стали легендой!</p>
+    <div class="stars" id="star-wrap">
+        <span class="star" data-v="1">★</span><span class="star" data-v="2">★</span><span class="star" data-v="3">★</span><span class="star" data-v="4">★</span><span class="star" data-v="5">★</span>
+    </div>
+    <button class="choice-btn" style="width: 250px; background: var(--success); color: black;" onclick="location.reload()">НАЧАТЬ ЗАНОВО</button>
+    <div class="tg-link">новые идеи присылайте в тг <b>@fogges777</b></div>
+</div>
+
+<script>
+const CONFIG = [
+    { id: 'gar', name: 'Гараж', icon: '🛠️', color: '#00f2ff' },
+    { id: 'man', name: 'Заброшка', icon: '🏚️', color: '#ff4d4d' },
+    { id: 'for', name: 'Лес', icon: '🌲', color: '#2ecc71' },
+    { id: 'isl', name: 'Остров', icon: '🏝️', color: '#f1c40f' },
+    { id: 'sch', name: 'Школа', icon: '🏫', color: '#9b59b6' },
+    { id: 'met', name: 'Метро', icon: '☢️', color: '#636e72' }
+];
+
+const QUESTS = {
+    gar: [
+        { t: "Гараж забит хламом. Ты находишь странный планшет, который не разрядился за 20 лет.", c: ["Включить его", "Оставить на месте"] },
+        { t: "На экране надпись: 'Проект 2026 активен'. Твоя фотография в центре. Послышался скрежет двери.", c: ["Спрятаться за ящики", "Взять лом и ждать"] },
+        { t: "В гараж входит человек в черном. Он ищет именно этот планшет. Он вооружен.", c: ["Напасть первым", "Попробовать договориться", "Кинуть в него старый мотор"] },
+        { t: "Ты оглушил незнакомца. В его кармане ты находишь ключ от Особняка на холме.", c: ["Забрать ключ и бежать", "Вызвать полицию"] },
+        { t: "Ты бежишь через ночной двор. За тобой летят дроны. Нужно укрытие.", c: ["Прыгнуть в подвал", "Залезть на крышу"] },
+        { t: "Дроны потеряли тебя. Ты смотришь на ключ. На нем выгравировано: 'Путь к Заброшке'.", win: true }
+    ],
+    man: [
+        { t: "Особняк выглядит мертвым. Но внутри горит свет. Ты заходишь в главный зал.", c: ["Крикнуть: 'Кто здесь?'", "Идти тихо по ковру"] },
+        { t: "Из тени выходит робот-дворецкий. Его глаза светятся красным. 'Гость не зван', — говорит он.", c: ["Показать ключ из гаража", "Бежать в кухню"] },
+        { t: "Робот замер. 'Проходите, наследник'. Он открывает секретную дверь в книжном шкафу.", c: ["Войти в тайник", "Обыскать зал"] },
+        { t: "В тайнике ты видишь карту города, где отмечен Лес. Там находится источник сигнала.", c: ["Запомнить карту", "Взять фонарик со стола"] },
+        { t: "Внезапно дом начинает дрожать. Сработала система самоликвидации!", c: ["Прыгать в окно", "Бежать к выходу"] },
+        { t: "Ты успел выскочить за секунду до взрыва. Перед тобой тропинка в темный Лес.", win: true }
+    ],
+    for: [
+        { t: "Лес окутан густым туманом. Деревья словно шепчут твое имя.", c: ["Идти на шепот", "Зажечь фонарь"] },
+        { t: "Ты встречаешь старика. Он говорит, что ждал тебя 40 лет, чтобы передать это.", c: ["Спросить о проекте", "Взять предмет"] },
+        { t: "Он дает тебе компас, который показывает путь на секретный Остров.", c: ["Идти по стрелке", "Искать обход"] },
+        { t: "На берегу ты находишь затонувшую лодку. Остров уже виден на горизонте.", win: true }
+    ],
+    isl: [
+        { t: "Остров кажется необитаемым, но повсюду стоят вышки связи.", c: ["Взобраться на вышку", "Искать бункер"] },
+        { t: "В бункере ты находишь документы. Твоя родная Школа — это главный штаб.", c: ["Вернуться в город", "Взорвать бункер"] },
+        { t: "Ты находишь вертолет. Координаты ведут прямо на крышу Школы.", win: true }
+    ],
+    sch: [
+        { t: "Школа ночью выглядит зловеще. Твой классный кабинет открыт.", c: ["Зайти в класс", "Искать кабинет директора"] },
+        { t: "В столе директора ты находишь пропуск в Метро-2. Это последний уровень.", c: ["Забрать пропуск", "Бежать к лифту"] },
+        { t: "Охранники-роботы уже близко. Ты запрыгиваешь в лифт и нажимаешь '-10 этаж'.", win: true }
+    ],
+    met: [
+        { t: "Метро-2. Глубина 300 метров. Здесь решается судьба мира. Ты у главного терминала.", c: ["Найти сервер", "Взломать ядро"] },
+        { t: "Система просит подтверждение: 'Удалить проект 2026?'.", c: ["DELETE", "REBOOT"] },
+        { t: "Процесс завершен. Реальность перезагружается. Ты победил.", last: true }
+    ]
+};
+
+const engine = {
+    prog: 0,
+    curr: null,
+    step: 0,
+
+    init() {
+        this.prog = parseInt(localStorage.getItem('p2026_save_final_v3')) || 0;
+        this.renderMenu();
+        this.initStars();
+    },
+
+    renderMenu() {
+        const grid = document.getElementById('loc-grid');
+        grid.innerHTML = '';
+        CONFIG.forEach((l, i) => {
+            const isLocked = i > this.prog;
+            const card = document.createElement('div');
+            card.className = `card ${isLocked ? 'locked' : ''}`;
+            card.innerHTML = `<i>${isLocked ? '🔒' : l.icon}</i><b>${l.name}</b>`;
+            if(!isLocked) card.onclick = () => this.start(l);
+            grid.appendChild(card);
+        });
+    },
+
+    start(l) {
+        this.curr = l; this.step = 0;
+        document.getElementById('menu').style.display = 'none';
+        document.getElementById('game-ui').style.display = 'flex';
+        document.getElementById('loc-title').innerText = l.name;
+        document.getElementById('big-icon').innerText = l.icon;
+        document.body.style.setProperty('--ac', l.color);
+        this.draw();
+    },
+
+    draw() {
+        const q = QUESTS[this.curr.id][this.step];
+        document.getElementById('text-area').innerText = q.t;
+        const bZone = document.getElementById('btns');
+        bZone.innerHTML = '';
+
+        if(q.last) {
+            const btn = document.createElement('button');
+            btn.className = 'choice-btn'; btn.innerText = "ЗАВЕРШИТЬ СЮЖЕТ";
+            btn.onclick = () => { document.getElementById('game-ui').style.display = 'none'; document.getElementById('win-ui').style.display = 'flex'; };
+            bZone.appendChild(btn);
+        } else if(q.win) {
+            const btn = document.createElement('button');
+            btn.className = 'choice-btn'; btn.innerText = "ГЛАВА ПРОЙДЕНА";
+            btn.onclick = () => {
+                let idx = CONFIG.findIndex(x => x.id === this.curr.id);
+                if(idx === this.prog) { this.prog++; localStorage.setItem('p2026_save_final_v3', this.prog); }
+                this.quit();
+            };
+            bZone.appendChild(btn);
+        } else {
+            q.c.forEach(txt => {
+                const btn = document.createElement('button');
+                btn.className = 'choice-btn'; btn.innerText = txt;
+                btn.onclick = () => { this.step++; this.draw(); };
+                bZone.appendChild(btn);
+            });
+        }
+        document.getElementById('p-bar').style.width = ((this.step / QUESTS[this.curr.id].length) * 100) + '%';
+    },
+
+    quit() {
+        document.getElementById('menu').style.display = 'flex';
+        document.getElementById('game-ui').style.display = 'none';
+        this.renderMenu();
+    },
+
+    initStars() {
+        const stars = document.querySelectorAll('.star');
+        stars.forEach(s => {
+            s.onclick = () => {
+                stars.forEach(st => st.classList.remove('on'));
+                for(let i=0; i<s.dataset.v; i++) stars[i].classList.add('on');
+            }
+        });
+    }
+};
+
+window.onload = () => engine.init();
+</script>
+</body>
+</html>
